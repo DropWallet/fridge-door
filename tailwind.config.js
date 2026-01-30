@@ -225,6 +225,9 @@ export default {
       backgroundImage: {
         "progress-bar": "var(--gradient-progress-bar)",
       },
+      maxWidth: {
+        "3xs": "14rem",
+      },
     },
   },
   plugins: [],

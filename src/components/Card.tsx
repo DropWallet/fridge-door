@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import Draggable from 'react-draggable'
 import { ResizableBox, type ResizeCallbackData } from 'react-resizable'
-import type { Card as CardType } from '../lib/types'
+import type { Card as CardType, TextCardContent } from '../lib/types'
 import { TextCard } from './cards/TextCard'
 import { LinkCard } from './cards/LinkCard'
 import { ImageCard } from './cards/ImageCard'
@@ -11,16 +11,19 @@ import 'react-resizable/css/styles.css'
 interface CardProps {
   card: CardType
   isSelected?: boolean
+  isEditing?: boolean
   onPositionChange?: (id: string, x: number, y: number) => void
   onDragStart?: (id: string) => void
   onMoveEnd?: (id: string, x: number, y: number) => void
   onCardClick?: (id: string) => void
   onCardDoubleClick?: (id: string) => void
   onResize?: (id: string, width: number, height: number) => void
+  onSaveTextCard?: (id: string, content: TextCardContent) => void
+  onCancelEdit?: () => void
 }
 
 /** Wrapper that positions a card, supports drag, and renders the correct card type. */
-export function Card({ card, isSelected, onPositionChange, onDragStart, onMoveEnd, onCardClick, onCardDoubleClick, onResize }: CardProps) {
+export function Card({ card, isSelected, isEditing = false, onPositionChange, onDragStart, onMoveEnd, onCardClick, onCardDoubleClick, onResize, onSaveTextCard, onCancelEdit }: CardProps) {
   const position = { x: card.x_pos, y: card.y_pos }
   const hasDraggedRef = useRef(false)
 
@@ -35,7 +38,7 @@ export function Card({ card, isSelected, onPositionChange, onDragStart, onMoveEn
   }
 
   const handleClick = () => {
-    // Only handle click if we didn't just drag (drag end handles selection)
+    if (isEditing) return
     if (!hasDraggedRef.current) {
       onCardClick?.(card.id)
     }
@@ -50,6 +53,7 @@ export function Card({ card, isSelected, onPositionChange, onDragStart, onMoveEn
   return (
     <Draggable
       position={position}
+      disabled={isEditing}
       cancel=".react-resizable-handle"
       onStart={() => onDragStart?.(card.id)}
       onDrag={(_e, data) => {
@@ -67,12 +71,19 @@ export function Card({ card, isSelected, onPositionChange, onDragStart, onMoveEn
       }}
     >
       <div
-        className={`absolute w-fit cursor-grab active:cursor-grabbing ${card.type === 'path' ? '' : 'rounded-lg'} ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-mid' : ''}`}
+        className={`absolute w-fit ${isEditing ? 'cursor-text' : 'cursor-grab active:cursor-grabbing'} ${card.type === 'path' ? '' : 'rounded-lg'} ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-mid' : ''}`}
         style={{ zIndex: card.z_index }}
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
       >
-        {card.type === 'text' && <TextCard card={card} />}
+        {card.type === 'text' && (
+          <TextCard
+            card={card}
+            isEditing={isEditing}
+            onSave={(content) => onSaveTextCard?.(card.id, content)}
+            onCancel={onCancelEdit}
+          />
+        )}
         {card.type === 'link' && <LinkCard card={card} />}
         {card.type === 'path' && (
           card.width != null && card.height != null ? (

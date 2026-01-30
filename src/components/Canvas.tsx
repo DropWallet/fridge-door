@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
-import type { Card } from '../lib/types'
+import type { Card, TextCardContent } from '../lib/types'
 import { CANVAS_WIDTH, CANVAS_HEIGHT } from '../config/constants'
 import { Card as CardComponent } from './Card'
 
@@ -14,6 +14,7 @@ function pointsToSvgPath(points: Array<{ x: number; y: number }>): string {
 interface CanvasProps {
   cards: Card[]
   selectedCardId?: string | null
+  editingCardId?: string | null
   toolMode?: 'select' | 'pen'
   onCardMove?: (id: string, x: number, y: number) => void
   onDragStart?: (id: string) => void
@@ -24,12 +25,15 @@ interface CanvasProps {
   onDoubleClickCanvas?: (x: number, y: number) => void
   onStrokeComplete?: (points: Array<{ x: number; y: number }>) => void
   onResize?: (id: string, width: number, height: number) => void
+  onSaveTextCard?: (id: string, content: TextCardContent) => void
+  onCancelEdit?: () => void
 }
 
 /** The draggable board area — one board = one canvas */
 export function Canvas({
   cards,
   selectedCardId,
+  editingCardId,
   toolMode = 'select',
   onCardMove,
   onDragStart,
@@ -40,6 +44,8 @@ export function Canvas({
   onDoubleClickCanvas,
   onStrokeComplete,
   onResize,
+  onSaveTextCard,
+  onCancelEdit,
 }: CanvasProps) {
   const [isDrawing, setIsDrawing] = useState(false)
   const [currentPoints, setCurrentPoints] = useState<Array<{ x: number; y: number }>>([])
@@ -126,12 +132,15 @@ export function Canvas({
           key={card.id}
           card={card}
           isSelected={card.id === selectedCardId}
+          isEditing={card.id === editingCardId}
           onPositionChange={onCardMove}
           onDragStart={onDragStart}
           onMoveEnd={onMoveEnd}
           onCardClick={onCardClick}
           onCardDoubleClick={onCardDoubleClick}
           onResize={onResize}
+          onSaveTextCard={onSaveTextCard}
+          onCancelEdit={onCancelEdit}
         />
       ))}
       {isDrawing && currentPoints.length > 0 && (

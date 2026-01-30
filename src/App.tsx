@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { Canvas } from './components/Canvas'
 import { Toolbar } from './components/Toolbar'
 import { ThemeToggle } from './components/theme-toggle'
-import { CardEditor } from './components/CardEditor'
 import { AddLinkDialog } from './components/AddLinkDialog'
 import { BoardGate } from './components/BoardGate'
 import { BoardControls } from './components/BoardControls'
@@ -205,7 +204,7 @@ function App() {
       cardsApi
         .createCard(currentBoardId, {
           type: 'text',
-          content: { text: 'New note' },
+          content: { text: '' },
           x_pos: 100,
           y_pos: 100,
           width: DEFAULT_CARD_WIDTH,
@@ -215,13 +214,14 @@ function App() {
         .then((newCard) => {
           setCards((prev) => [...prev, newCard])
           setSelectedCardId(newCard.id)
+          setEditingCardId(newCard.id)
         })
         .catch((err) => console.error('[Fridge Door] createCard (toolbar) failed:', err))
     } else {
       const newCard: Card = {
         id: `new-${Date.now()}`,
         type: 'text',
-        content: { text: 'New note' },
+        content: { text: '' },
         x_pos: 100,
         y_pos: 100,
         width: DEFAULT_CARD_WIDTH,
@@ -230,6 +230,7 @@ function App() {
       }
       setCards((prev) => [...prev, newCard])
       setSelectedCardId(newCard.id)
+      setEditingCardId(newCard.id)
     }
   }, [currentBoardId, cardsApi])
 
@@ -375,7 +376,7 @@ function App() {
         cardsApi
           .createCard(currentBoardId, {
             type: 'text',
-            content: { text: 'New note' },
+            content: { text: '' },
             x_pos: x,
             y_pos: y,
             width: DEFAULT_CARD_WIDTH,
@@ -385,13 +386,14 @@ function App() {
           .then((newCard) => {
             setCards((prev) => [...prev, newCard])
             setSelectedCardId(newCard.id)
+            setEditingCardId(newCard.id)
           })
           .catch((err) => console.error('[Fridge Door] createCard (double-click) failed:', err))
       } else {
         const newCard: Card = {
           id: `new-${Date.now()}`,
           type: 'text',
-          content: { text: 'New note' },
+          content: { text: '' },
           x_pos: x,
           y_pos: y,
           width: DEFAULT_CARD_WIDTH,
@@ -400,6 +402,7 @@ function App() {
         }
         setCards((prev) => [...prev, newCard])
         setSelectedCardId(newCard.id)
+        setEditingCardId(newCard.id)
       }
     },
     [currentBoardId, cardsApi]
@@ -413,6 +416,10 @@ function App() {
     const card = cards.find((c) => c.id === id)
     if (card?.type === 'text') setEditingCardId(id)
   }, [cards])
+
+  const handleCancelEdit = useCallback(() => {
+    setEditingCardId(null)
+  }, [])
 
   const handleDeleteSelected = useCallback(() => {
     if (!selectedCardId) return
@@ -487,9 +494,6 @@ function App() {
       ? auth.boards.find((b) => b.id === currentBoardId) ?? null
       : null
 
-  const editingCard =
-    editingCardId != null ? cards.find((c) => c.id === editingCardId) : null
-
   if (supabase) {
     if (auth.loading) {
       return (
@@ -517,6 +521,7 @@ function App() {
       <Canvas
         cards={cards}
         selectedCardId={selectedCardId}
+        editingCardId={editingCardId}
         toolMode={toolMode}
         onCardMove={handleCardMove}
         onDragStart={supabase ? handleDragStart : undefined}
@@ -527,6 +532,8 @@ function App() {
         onDoubleClickCanvas={toolMode === 'select' ? handleAddTextCardAt : undefined}
         onStrokeComplete={handleStrokeComplete}
         onResize={supabase && currentBoardId ? handleResize : undefined}
+        onSaveTextCard={handleSaveCard}
+        onCancelEdit={handleCancelEdit}
       />
       <ThemeToggle />
       <Toolbar
@@ -565,13 +572,6 @@ function App() {
           open={showAddLinkDialog}
           onClose={() => setShowAddLinkDialog(false)}
           onSubmit={handleAddLinkSubmit}
-        />
-      )}
-      {editingCard && editingCard.type === 'text' && (
-        <CardEditor
-          card={editingCard}
-          onSave={(content) => handleSaveCard(editingCard.id, content)}
-          onClose={() => setEditingCardId(null)}
         />
       )}
     </div>
