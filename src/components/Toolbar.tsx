@@ -1,7 +1,13 @@
 import { useRef } from 'react'
-import { Button } from './ui/button'
+import { IconText, IconDraw, IconImage, IconLink } from './icons'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from './ui/tooltip'
 
-export type ToolMode = 'select' | 'pen'
+export type ToolMode = 'select' | 'pen' | 'addNote'
 
 interface ToolbarProps {
   toolMode: ToolMode
@@ -11,8 +17,17 @@ interface ToolbarProps {
   onAddImageCard: (file: File) => void
 }
 
-/** Floating add controls: tool mode (select/pen), note, link, image. */
-export function Toolbar({ toolMode, onToolModeChange, onAddTextCard, onAddLinkCard, onAddImageCard }: ToolbarProps) {
+const buttonBase =
+  'flex h-9 w-9 flex-shrink-0 items-center justify-center border border-border-strong bg-card text-card-foreground transition-colors hover:bg-primary active:bg-primary-active active:shadow-[var(--shadow-inner)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+
+/** Floating toolbar: note, pen, image, link. Segmented bar with theme shadow. */
+export function Toolbar({
+  toolMode,
+  onToolModeChange,
+  onAddTextCard,
+  onAddLinkCard,
+  onAddImageCard,
+}: ToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleImageClick = () => {
@@ -25,7 +40,6 @@ export function Toolbar({ toolMode, onToolModeChange, onAddTextCard, onAddLinkCa
       e.target.value = ''
       return
     }
-    // Some pickers/OS don't set file.type; allow by extension as fallback
     const isImage =
       file.type.startsWith('image/') ||
       /\.(jpe?g|png|gif|webp|bmp|svg)$/i.test(file.name)
@@ -35,17 +49,76 @@ export function Toolbar({ toolMode, onToolModeChange, onAddTextCard, onAddLinkCa
     e.target.value = ''
   }
 
+  const isPenActive = toolMode === 'pen'
+
   return (
-    <div className="fixed bottom-6 right-6 z-10 flex items-center gap-2">
-      <Button
-        type="button"
-        variant={toolMode === 'pen' ? 'default' : 'outline'}
-        size="sm"
-        onClick={() => onToolModeChange(toolMode === 'pen' ? 'select' : 'pen')}
-        className="h-7 min-h-[28px] rounded-full shadow-lg"
+    <TooltipProvider delayDuration={300}>
+      <div
+        className="fixed bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center -space-x-px rounded-md border border-border-strong bg-card p-2 shadow-[0_2px_0_hsl(var(--color-slate-800))]"
+        role="toolbar"
       >
-        {toolMode === 'pen' ? '✓ Pen' : 'Pen'}
-      </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onAddTextCard}
+              className={`${buttonBase} rounded-l-sm`}
+              aria-label="Add note"
+            >
+              <IconText className="h-5 w-5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top">
+            <p>Text</p>
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={() => onToolModeChange(isPenActive ? 'select' : 'pen')}
+              className={`${buttonBase} rounded-none ${isPenActive ? 'bg-primary-active shadow-[var(--shadow-inner)]' : ''}`}
+              aria-label={isPenActive ? 'Exit draw mode' : 'Draw'}
+              aria-pressed={isPenActive}
+            >
+              <IconDraw className="h-5 w-5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top">
+            <p>Draw</p>
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={handleImageClick}
+              className={`${buttonBase} rounded-none`}
+              aria-label="Add image"
+            >
+              <IconImage className="h-5 w-5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top">
+            <p>Add image</p>
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onAddLinkCard}
+              className={`${buttonBase} rounded-r-sm`}
+              aria-label="Add link"
+            >
+              <IconLink className="h-5 w-5" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="top">
+            <p>Add link</p>
+          </TooltipContent>
+        </Tooltip>
+      </div>
       <input
         ref={fileInputRef}
         type="file"
@@ -53,33 +126,6 @@ export function Toolbar({ toolMode, onToolModeChange, onAddTextCard, onAddLinkCa
         className="hidden"
         onChange={handleFileChange}
       />
-      <Button
-        type="button"
-        variant="default"
-        size="sm"
-        onClick={onAddTextCard}
-        className="h-7 min-h-[28px] rounded-full shadow-lg"
-      >
-        + Note
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        onClick={onAddLinkCard}
-        className="h-7 min-h-[28px] rounded-full shadow-lg"
-      >
-        + Link
-      </Button>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        onClick={handleImageClick}
-        className="h-7 min-h-[28px] rounded-full shadow-lg"
-      >
-        + Image
-      </Button>
-    </div>
+    </TooltipProvider>
   )
 }

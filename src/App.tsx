@@ -199,41 +199,6 @@ function App() {
     [currentBoardId, cardsApi]
   )
 
-  const handleAddTextCard = useCallback(() => {
-    if (supabase && currentBoardId) {
-      cardsApi
-        .createCard(currentBoardId, {
-          type: 'text',
-          content: { text: '' },
-          x_pos: 100,
-          y_pos: 100,
-          width: DEFAULT_CARD_WIDTH,
-          height: DEFAULT_CARD_HEIGHT,
-          z_index: 0,
-        })
-        .then((newCard) => {
-          setCards((prev) => [...prev, newCard])
-          setSelectedCardId(newCard.id)
-          setEditingCardId(newCard.id)
-        })
-        .catch((err) => console.error('[Fridge Door] createCard (toolbar) failed:', err))
-    } else {
-      const newCard: Card = {
-        id: `new-${Date.now()}`,
-        type: 'text',
-        content: { text: '' },
-        x_pos: 100,
-        y_pos: 100,
-        width: DEFAULT_CARD_WIDTH,
-        height: DEFAULT_CARD_HEIGHT,
-        z_index: 0,
-      }
-      setCards((prev) => [...prev, newCard])
-      setSelectedCardId(newCard.id)
-      setEditingCardId(newCard.id)
-    }
-  }, [currentBoardId, cardsApi])
-
   const handleOpenAddLinkDialog = useCallback(() => {
     setShowAddLinkDialog(true)
   }, [])

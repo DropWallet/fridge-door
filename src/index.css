@@ -343,9 +343,9 @@
     --color-surface-transparent-high: rgba(0, 0, 0, 0.6);
     
     /* Interactive Colors */
-    --color-primary: var(--color-blue-600);
-    --color-primary-hover: var(--color-blue-700);
-    --color-primary-active: var(--color-blue-800);
+    --color-primary: var(--color-lime-400);
+    --color-primary-hover: var(--color-lime-300);
+    --color-primary-active: var(--color-lime-400);
     --color-primary-foreground: var(--color-white);
     
     --color-secondary: var(--color-slate-200);
@@ -375,7 +375,7 @@
     /* Border & Divider */
     --color-border: var(--color-slate-200);
     --color-border-subtle: var(--color-slate-100);
-    --color-border-strong: var(--color-slate-300);
+    --color-border-strong: var(--color-slate-800);
     --color-border-inverted-moderate: var(--color-black-200);
     --color-divider: var(--color-slate-200);
     
@@ -490,6 +490,7 @@
     --shadow-game-cover: 0px 66px 19px 0 rgba(0,0,0,0), 0px 42px 17px 0 rgba(0,0,0,0.04), 0px 24px 14px 0 rgba(0,0,0,0.08), 0px 11px 11px 0 rgba(0,0,0,0.16), 0px 3px 6px 0 rgba(0,0,0,0.08);
     --shadow-shelf: 0px 8px 18px -2px rgba(0, 0, 0, 0.679);
     --shadow-shelf-dark: 0px 8px 20px 0px rgb(0, 0, 0, 1);
+    --shadow-toolbar: 0 2px 0 hsl(var(--color-slate-800));
     
     /* ============================================
        BORDER RADIUS TOKENS
@@ -549,9 +550,9 @@
     --color-surface-transparent-mid: rgba(255, 255, 255, 0.1);
     --color-surface-transparent-high: rgba(255, 255, 255, 0.5);
     
-    --color-primary: var(--color-blue-500);
-    --color-primary-hover: var(--color-blue-400);
-    --color-primary-active: var(--color-blue-600);
+    --color-primary: var(--color-lime-500);
+    --color-primary-hover: var(--color-lime-400);
+    --color-primary-active: var(--color-lime-600);
     --color-primary-foreground: var(--color-slate-950);
     
     --color-secondary: var(--color-slate-800);
@@ -578,7 +579,7 @@
     
     --color-border: var(--color-slate-800);
     --color-border-subtle: var(--color-slate-900);
-    --color-border-strong: var(--color-slate-700);
+    --color-border-strong: var(--color-slate-200);
     --color-border-inverted-moderate: var(--color-white-400);
     --color-divider: var(--color-slate-800);
     
@@ -643,6 +644,7 @@
     --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.5);
     --shadow-shelf: 0px 8px 20px -2px rgba(0, 0, 0, 0.512);
     --shadow-shelf-dark: 0px 8px 20px 0px rgba(0, 0, 0, 1);
+    --shadow-toolbar: 0 2px 0 hsl(var(--color-slate-800));
   }
 }
 

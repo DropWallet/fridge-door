@@ -188,6 +188,7 @@ export default {
         "game-cover": "var(--shadow-game-cover)",
         shelf: "var(--shadow-shelf)",
         "shelf-dark": "var(--shadow-shelf-dark)",
+        toolbar: "var(--shadow-toolbar)",
       },
       borderRadius: {
         none: "var(--radius-none)",

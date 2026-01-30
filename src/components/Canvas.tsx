@@ -15,7 +15,7 @@ interface CanvasProps {
   cards: Card[]
   selectedCardId?: string | null
   editingCardId?: string | null
-  toolMode?: 'select' | 'pen'
+  toolMode?: 'select' | 'pen' | 'addNote'
   onCardMove?: (id: string, x: number, y: number) => void
   onDragStart?: (id: string) => void
   onMoveEnd?: (id: string, x: number, y: number) => void
@@ -23,6 +23,7 @@ interface CanvasProps {
   onCardDoubleClick?: (id: string) => void
   onCanvasClick?: () => void
   onDoubleClickCanvas?: (x: number, y: number) => void
+  onAddNoteAtPosition?: (x: number, y: number) => void
   onStrokeComplete?: (points: Array<{ x: number; y: number }>) => void
   onResize?: (id: string, width: number, height: number) => void
   onSaveTextCard?: (id: string, content: TextCardContent) => void
@@ -42,6 +43,7 @@ export function Canvas({
   onCardDoubleClick,
   onCanvasClick,
   onDoubleClickCanvas,
+  onAddNoteAtPosition,
   onStrokeComplete,
   onResize,
   onSaveTextCard,
@@ -56,6 +58,7 @@ export function Canvas({
   const canvasRef = useRef<HTMLDivElement>(null)
   const panStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 })
   const hasPannedRef = useRef(false)
+  const addNoteJustHandledRef = useRef(false)
   const strokeSubmittedRef = useRef(false)
   const onStrokeCompleteRef = useRef(onStrokeComplete)
   onStrokeCompleteRef.current = onStrokeComplete
@@ -85,6 +88,7 @@ export function Canvas({
       handlePenMouseDown(e)
       return
     }
+    if (toolMode === 'addNote') return
     setIsPanning(true)
     panStartRef.current = { x: e.clientX, y: e.clientY, panX, panY }
   }
@@ -123,6 +127,14 @@ export function Canvas({
   const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
     if (hasPannedRef.current) return
+    if (toolMode === 'addNote') {
+      const point = getCanvasPoint(e.clientX, e.clientY)
+      if (point) {
+        addNoteJustHandledRef.current = true
+        onAddNoteAtPosition?.(point.x, point.y)
+      }
+      return
+    }
     onCanvasClick?.()
   }
 
@@ -162,6 +174,10 @@ export function Canvas({
 
   const handleCanvasDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget) return
+    if (addNoteJustHandledRef.current) {
+      addNoteJustHandledRef.current = false
+      return
+    }
     const point = getCanvasPoint(e.clientX, e.clientY)
     if (point) onDoubleClickCanvas?.(point.x, point.y)
   }
@@ -184,13 +200,13 @@ export function Canvas({
   return (
     <div
       ref={viewportRef}
-      className="relative bg-surface-mid overflow-hidden w-full h-full"
+      className="relative bg-background overflow-hidden w-full h-full"
       onWheel={handleWheel}
       style={{ touchAction: 'none' }}
     >
       <div
         ref={canvasRef}
-        className={`absolute top-0 left-0 ${isPanning ? 'cursor-grabbing' : toolMode === 'pen' ? 'cursor-crosshair' : 'cursor-grab'}`}
+        className={`absolute top-0 left-0 ${isPanning ? 'cursor-grabbing' : toolMode === 'pen' || toolMode === 'addNote' ? 'cursor-crosshair' : 'cursor-grab'}`}
         style={{
           width: CANVAS_WIDTH,
           height: CANVAS_HEIGHT,
