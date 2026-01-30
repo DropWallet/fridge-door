@@ -12,6 +12,7 @@ interface CanvasProps {
   onCardDoubleClick?: (id: string) => void
   onCanvasClick?: () => void
   onDoubleClickCanvas?: (x: number, y: number) => void
+  onResize?: (id: string, width: number, height: number) => void
 }
 
 /** The draggable board area — one board = one canvas */
@@ -25,6 +26,7 @@ export function Canvas({
   onCardDoubleClick,
   onCanvasClick,
   onDoubleClickCanvas,
+  onResize,
 }: CanvasProps) {
   const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) onCanvasClick?.()
@@ -56,6 +58,7 @@ export function Canvas({
           onMoveEnd={onMoveEnd}
           onCardClick={onCardClick}
           onCardDoubleClick={onCardDoubleClick}
+          onResize={onResize}
         />
       ))}
     </div>

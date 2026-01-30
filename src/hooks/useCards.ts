@@ -2,17 +2,23 @@ import { useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import type { Card } from '../lib/types'
 
-/** Map DB row to Card (snake_case → same shape; we use same names in DB) */
+function num(v: unknown): number | undefined {
+  if (v === null || v === undefined) return undefined
+  const n = Number(v)
+  return Number.isFinite(n) ? n : undefined
+}
+
+/** Map DB row to Card; coerces numeric fields so width/height work across browsers. */
 function rowToCard(row: Record<string, unknown>): Card {
   return {
     id: row.id as string,
     type: row.type as Card['type'],
     content: row.content as Card['content'],
-    x_pos: (row.x_pos as number) ?? 0,
-    y_pos: (row.y_pos as number) ?? 0,
-    width: row.width as number | undefined,
-    height: row.height as number | undefined,
-    z_index: (row.z_index as number) ?? 0,
+    x_pos: num(row.x_pos) ?? 0,
+    y_pos: num(row.y_pos) ?? 0,
+    width: num(row.width),
+    height: num(row.height),
+    z_index: num(row.z_index) ?? 0,
   }
 }
 

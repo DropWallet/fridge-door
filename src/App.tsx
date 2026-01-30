@@ -3,6 +3,7 @@ import { Canvas } from './components/Canvas'
 import { Toolbar } from './components/Toolbar'
 import { ThemeToggle } from './components/theme-toggle'
 import { CardEditor } from './components/CardEditor'
+import { AddLinkDialog } from './components/AddLinkDialog'
 import { BoardGate } from './components/BoardGate'
 import { BoardControls } from './components/BoardControls'
 import { supabase } from './lib/supabase'
@@ -15,8 +16,6 @@ import {
   DEFAULT_CARD_HEIGHT,
   DEFAULT_LINK_CARD_WIDTH,
   DEFAULT_LINK_CARD_HEIGHT,
-  DEFAULT_IMAGE_CARD_WIDTH,
-  DEFAULT_IMAGE_CARD_HEIGHT,
 } from './config/constants'
 import { useAuth } from './hooks/useAuth'
 import { useCards } from './hooks/useCards'
@@ -29,6 +28,7 @@ function App() {
   const [editingCardId, setEditingCardId] = useState<string | null>(null)
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
+  const [showAddLinkDialog, setShowAddLinkDialog] = useState(false)
   const draggingCardIdRef = useRef<string | null>(null)
 
   const auth = useAuth()
@@ -124,6 +124,22 @@ function App() {
     [currentBoardId, cardsApi]
   )
 
+  const handleResize = useCallback(
+    (id: string, width: number, height: number) => {
+      const w = Math.round(width)
+      const h = Math.round(height)
+      setCards((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, width: w, height: h } : c))
+      )
+      if (supabase && currentBoardId) {
+        cardsApi.updateCard(id, { width: w, height: h }).catch((err) => {
+          console.error('[Fridge Door] updateCard (resize) failed:', err)
+        })
+      }
+    },
+    [currentBoardId, cardsApi]
+  )
+
   const handleAddTextCard = useCallback(() => {
     if (supabase && currentBoardId) {
       cardsApi
@@ -157,14 +173,50 @@ function App() {
     }
   }, [currentBoardId, cardsApi])
 
-  const handleAddLinkCard = useCallback(() => {
-    const url = window.prompt('Paste link URL')
-    const trimmed = url?.trim()
-    if (!trimmed) return
-    const content: LinkCardContent = { url: trimmed }
-    if (supabase && currentBoardId) {
-      cardsApi
-        .createCard(currentBoardId, {
+  const handleOpenAddLinkDialog = useCallback(() => {
+    setShowAddLinkDialog(true)
+  }, [])
+
+  const handleAddLinkSubmit = useCallback(
+    (trimmed: string) => {
+      const content: LinkCardContent = { url: trimmed }
+      if (supabase && currentBoardId) {
+        cardsApi
+          .createCard(currentBoardId, {
+            type: 'link',
+            content,
+            x_pos: 100,
+            y_pos: 100,
+            width: DEFAULT_LINK_CARD_WIDTH,
+            height: DEFAULT_LINK_CARD_HEIGHT,
+            z_index: 0,
+          })
+          .then((newCard) => {
+            setCards((prev) => [...prev, newCard])
+            setSelectedCardId(newCard.id)
+            fetchLinkMetadata(trimmed).then((meta) => {
+              if (meta.title || meta.description || meta.image) {
+                const updatedContent: LinkCardContent = {
+                  url: trimmed,
+                  title: meta.title,
+                  description: meta.description,
+                  image: meta.image,
+                }
+                setCards((prev) =>
+                  prev.map((c) =>
+                    c.id === newCard.id ? { ...c, content: updatedContent } : c
+                  )
+                )
+                cardsApi.updateCard(newCard.id, { content: updatedContent }).catch((err) => {
+                  console.error('[Fridge Door] updateCard (link metadata) failed:', err)
+                })
+              }
+            })
+          })
+          .catch((err) => console.error('[Fridge Door] createCard (link) failed:', err))
+      } else {
+        const newCard: Card = {
+          id: `new-${Date.now()}`,
           type: 'link',
           content,
           x_pos: 100,
@@ -172,63 +224,28 @@ function App() {
           width: DEFAULT_LINK_CARD_WIDTH,
           height: DEFAULT_LINK_CARD_HEIGHT,
           z_index: 0,
-        })
-        .then((newCard) => {
-          setCards((prev) => [...prev, newCard])
-          setSelectedCardId(newCard.id)
-          // Fetch metadata in background and update card
-          fetchLinkMetadata(trimmed).then((meta) => {
-            if (meta.title || meta.description || meta.image) {
-              const updatedContent: LinkCardContent = {
-                url: trimmed,
-                title: meta.title,
-                description: meta.description,
-                image: meta.image,
-              }
-              setCards((prev) =>
-                prev.map((c) =>
-                  c.id === newCard.id ? { ...c, content: updatedContent } : c
-                )
-              )
-              cardsApi.updateCard(newCard.id, { content: updatedContent }).catch((err) => {
-                console.error('[Fridge Door] updateCard (link metadata) failed:', err)
-              })
-            }
-          })
-        })
-        .catch((err) => console.error('[Fridge Door] createCard (link) failed:', err))
-    } else {
-      // Mock mode - still fetch metadata for preview
-      const newCard: Card = {
-        id: `new-${Date.now()}`,
-        type: 'link',
-        content,
-        x_pos: 100,
-        y_pos: 100,
-        width: DEFAULT_LINK_CARD_WIDTH,
-        height: DEFAULT_LINK_CARD_HEIGHT,
-        z_index: 0,
-      }
-      setCards((prev) => [...prev, newCard])
-      setSelectedCardId(newCard.id)
-      // Fetch metadata in background
-      fetchLinkMetadata(trimmed).then((meta) => {
-        if (meta.title || meta.description || meta.image) {
-          const updatedContent: LinkCardContent = {
-            url: trimmed,
-            title: meta.title,
-            description: meta.description,
-            image: meta.image,
-          }
-          setCards((prev) =>
-            prev.map((c) =>
-              c.id === newCard.id ? { ...c, content: updatedContent } : c
-            )
-          )
         }
-      })
-    }
-  }, [currentBoardId, cardsApi])
+        setCards((prev) => [...prev, newCard])
+        setSelectedCardId(newCard.id)
+        fetchLinkMetadata(trimmed).then((meta) => {
+          if (meta.title || meta.description || meta.image) {
+            const updatedContent: LinkCardContent = {
+              url: trimmed,
+              title: meta.title,
+              description: meta.description,
+              image: meta.image,
+            }
+            setCards((prev) =>
+              prev.map((c) =>
+                c.id === newCard.id ? { ...c, content: updatedContent } : c
+              )
+            )
+          }
+        })
+      }
+    },
+    [currentBoardId, cardsApi]
+  )
 
   const handleAddImageCard = useCallback(
     (file: File) => {
@@ -237,32 +254,57 @@ function App() {
         setImageError('Not connected to a board. Sign in and join or create a board first.')
         return
       }
-      cardsApi
-        .uploadImage(currentBoardId, file)
-        .then((storagePath) =>
-          cardsApi.createCard(currentBoardId, {
-            type: 'image',
-            content: { storage_path: storagePath },
-            x_pos: 100,
-            y_pos: 100,
-            width: DEFAULT_IMAGE_CARD_WIDTH,
-            height: DEFAULT_IMAGE_CARD_HEIGHT,
-            z_index: 0,
-          })
-        )
-        .then((newCard) => {
-          setCards((prev) => [...prev, newCard])
-          setSelectedCardId(newCard.id)
-        })
-        .catch((err) => {
-          console.error('[Fridge Door] add image failed:', err)
-          const msg = err?.message ?? ''
-          setImageError(
-            /bucket.*not found|not found|404/i.test(msg)
-              ? "Bucket not found. Create a public bucket named 'card-images' in Supabase: Dashboard → Storage → New bucket. See supabase/README.md step 7."
-              : msg || 'Failed to add image. Check supabase/README.md step 7 (card-images bucket and policy).'
+
+      // Get natural image dimensions first to preserve aspect ratio
+      const img = new Image()
+      const objectUrl = URL.createObjectURL(file)
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl)
+        const naturalWidth = img.naturalWidth
+        const naturalHeight = img.naturalHeight
+
+        // Scale to fit max-width of 384px (max-w-sm) while preserving aspect ratio
+        const maxWidth = 384
+        let width = naturalWidth
+        let height = naturalHeight
+        if (width > maxWidth) {
+          const scale = maxWidth / width
+          width = maxWidth
+          height = Math.round(height * scale)
+        }
+
+        cardsApi
+          .uploadImage(currentBoardId, file)
+          .then((storagePath) =>
+            cardsApi.createCard(currentBoardId, {
+              type: 'image',
+              content: { storage_path: storagePath },
+              x_pos: 100,
+              y_pos: 100,
+              width,
+              height,
+              z_index: 0,
+            })
           )
-        })
+          .then((newCard) => {
+            setCards((prev) => [...prev, newCard])
+            setSelectedCardId(newCard.id)
+          })
+          .catch((err) => {
+            console.error('[Fridge Door] add image failed:', err)
+            const msg = err?.message ?? ''
+            setImageError(
+              /bucket.*not found|not found|404/i.test(msg)
+                ? "Bucket not found. Create a public bucket named 'card-images' in Supabase: Dashboard → Storage → New bucket. See supabase/README.md step 7."
+                : msg || 'Failed to add image. Check supabase/README.md step 7 (card-images bucket and policy).'
+            )
+          })
+      }
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl)
+        setImageError('Failed to read image file.')
+      }
+      img.src = objectUrl
     },
     [currentBoardId, cardsApi]
   )
@@ -422,11 +464,12 @@ function App() {
         onCardDoubleClick={handleCardDoubleClick}
         onCanvasClick={() => setSelectedCardId(null)}
         onDoubleClickCanvas={handleAddTextCardAt}
+        onResize={supabase && currentBoardId ? handleResize : undefined}
       />
       <ThemeToggle />
       <Toolbar
         onAddTextCard={handleAddTextCard}
-        onAddLinkCard={handleAddLinkCard}
+        onAddLinkCard={handleOpenAddLinkDialog}
         onAddImageCard={handleAddImageCard}
       />
       {imageError && (
@@ -451,6 +494,13 @@ function App() {
           onCopyInviteCode={() => {}}
           onLeaveBoard={handleLeaveBoard}
           onJoinAnother={handleJoinBoard}
+        />
+      )}
+      {showAddLinkDialog && (
+        <AddLinkDialog
+          open={showAddLinkDialog}
+          onClose={() => setShowAddLinkDialog(false)}
+          onSubmit={handleAddLinkSubmit}
         />
       )}
       {editingCard && editingCard.type === 'text' && (
