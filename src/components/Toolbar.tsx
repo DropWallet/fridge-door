@@ -1,18 +1,72 @@
+import { useRef } from 'react'
+import { Button } from './ui/button'
+
 interface ToolbarProps {
   onAddTextCard: () => void
+  onAddLinkCard: () => void
+  onAddImageCard: (file: File) => void
 }
 
-/** Floating "+ Add" for adding a text card */
-export function Toolbar({ onAddTextCard }: ToolbarProps) {
+/** Floating add controls for note, link, and image cards. */
+export function Toolbar({ onAddTextCard, onAddLinkCard, onAddImageCard }: ToolbarProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const handleImageClick = () => {
+    fileInputRef.current?.click()
+  }
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) {
+      e.target.value = ''
+      return
+    }
+    // Some pickers/OS don't set file.type; allow by extension as fallback
+    const isImage =
+      file.type.startsWith('image/') ||
+      /\.(jpe?g|png|gif|webp|bmp|svg)$/i.test(file.name)
+    if (isImage) {
+      onAddImageCard(file)
+    }
+    e.target.value = ''
+  }
+
   return (
-    <div className="fixed bottom-6 right-6 z-10">
-      <button
+    <div className="fixed bottom-6 right-6 z-10 flex items-center gap-2">
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleFileChange}
+      />
+      <Button
         type="button"
+        variant="default"
+        size="sm"
         onClick={onAddTextCard}
-        className="bg-card text-card-foreground rounded-full shadow-lg px-4 py-3 font-medium hover:bg-surface-elevated active:scale-95 transition"
+        className="h-7 min-h-[28px] rounded-full shadow-lg"
       >
-        + Add note
-      </button>
+        + Note
+      </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={onAddLinkCard}
+        className="h-7 min-h-[28px] rounded-full shadow-lg"
+      >
+        + Link
+      </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={handleImageClick}
+        className="h-7 min-h-[28px] rounded-full shadow-lg"
+      >
+        + Image
+      </Button>
     </div>
   )
 }

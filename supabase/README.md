@@ -31,8 +31,16 @@
 
 6. Restart the dev server (`npm run dev`) so it picks up `.env`.
 
-7. (Optional, for image cards later) **Storage** → create a public bucket named `card-images`.
+7. **Create the image bucket** (required for “+ Image” cards; otherwise you’ll get “bucket not found”):
+   - In the sidebar click **Storage**.
+   - Click **New bucket**.
+   - **Name:** `card-images` (exactly).
+   - Turn **Public bucket** **ON** (so image URLs work).
+   - Click **Create bucket**.
+   - Open the `card-images` bucket → **Policies** → **New policy**.  
+     Allow **Authenticated** (and/or **anon**) to **INSERT** and **SELECT**, or use a template like “Allow all” for this bucket so the app can upload and read images.
 
 ---
 
-If cards don’t persist or don’t sync across tabs, check the browser console for Supabase errors and confirm steps 2–4 are done.
+If cards don’t persist or don’t sync across tabs, check the browser console for Supabase errors and confirm steps 2–4 are done.  
+If image upload fails with “bucket not found”, complete step 7 and ensure the bucket name is exactly `card-images`.
