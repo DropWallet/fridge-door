@@ -190,8 +190,8 @@ export function Canvas({
       const vh = viewport.clientHeight
       const maxPanX = Math.min(0, -(CANVAS_WIDTH - vw))
       const maxPanY = Math.min(0, -(CANVAS_HEIGHT - vh))
-      setPanX((p) => Math.min(0, Math.max(maxPanX, p + e.deltaX)))
-      setPanY((p) => Math.min(0, Math.max(maxPanY, p + e.deltaY)))
+      setPanX((p) => Math.min(0, Math.max(maxPanX, p - e.deltaX)))
+      setPanY((p) => Math.min(0, Math.max(maxPanY, p - e.deltaY)))
       e.preventDefault()
     },
     []
