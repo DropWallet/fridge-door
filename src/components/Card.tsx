@@ -1,31 +1,55 @@
 import { useRef } from 'react'
 import Draggable from 'react-draggable'
+import { ResizableBox, type ResizeCallbackData } from 'react-resizable'
 import type { Card as CardType } from '../lib/types'
 import { TextCard } from './cards/TextCard'
+import { LinkCard } from './cards/LinkCard'
+import { ImageCard } from './cards/ImageCard'
+import 'react-resizable/css/styles.css'
 
 interface CardProps {
   card: CardType
+  isSelected?: boolean
   onPositionChange?: (id: string, x: number, y: number) => void
   onDragStart?: (id: string) => void
   onMoveEnd?: (id: string, x: number, y: number) => void
   onCardClick?: (id: string) => void
+  onCardDoubleClick?: (id: string) => void
+  onResize?: (id: string, width: number, height: number) => void
 }
 
 /** Wrapper that positions a card, supports drag, and renders the correct card type. */
-export function Card({ card, onPositionChange, onDragStart, onMoveEnd, onCardClick }: CardProps) {
+export function Card({ card, isSelected, onPositionChange, onDragStart, onMoveEnd, onCardClick, onCardDoubleClick, onResize }: CardProps) {
   const position = { x: card.x_pos, y: card.y_pos }
   const hasDraggedRef = useRef(false)
 
+  // Default size for image cards
+  const imageWidth = card.width ?? 200
+  const imageHeight = card.height ?? 150
+
+  const handleResizeStop = (_e: React.SyntheticEvent, data: ResizeCallbackData) => {
+    onResize?.(card.id, data.size.width, data.size.height)
+    // Select card after resize
+    onCardClick?.(card.id)
+  }
+
   const handleClick = () => {
+    // Only handle click if we didn't just drag (drag end handles selection)
     if (!hasDraggedRef.current) {
       onCardClick?.(card.id)
     }
-    hasDraggedRef.current = false
+  }
+
+  const handleDoubleClick = () => {
+    if (!hasDraggedRef.current) {
+      onCardDoubleClick?.(card.id)
+    }
   }
 
   return (
     <Draggable
       position={position}
+      cancel=".react-resizable-handle"
       onStart={() => onDragStart?.(card.id)}
       onDrag={(_e, data) => {
         hasDraggedRef.current = true
@@ -34,18 +58,38 @@ export function Card({ card, onPositionChange, onDragStart, onMoveEnd, onCardCli
       onStop={(_e, data) => {
         onPositionChange?.(card.id, data.x, data.y)
         onMoveEnd?.(card.id, data.x, data.y)
+        // Select card after drag ends
+        if (hasDraggedRef.current) {
+          onCardClick?.(card.id)
+        }
+        hasDraggedRef.current = false
       }}
     >
       <div
-        className="absolute cursor-grab active:cursor-grabbing"
-        style={{
-          width: card.width,
-          height: card.height,
-          zIndex: card.z_index,
-        }}
+        className={`absolute w-fit cursor-grab active:cursor-grabbing rounded-lg ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-mid' : ''}`}
+        style={{ zIndex: card.z_index }}
         onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
       >
         {card.type === 'text' && <TextCard card={card} />}
+        {card.type === 'link' && <LinkCard card={card} />}
+        {card.type === 'image' && (
+          // Only use ResizableBox if user has set custom dimensions, otherwise show natural size
+          card.width && card.height ? (
+            <ResizableBox
+              width={imageWidth}
+              height={imageHeight}
+              minConstraints={[80, 80]}
+              lockAspectRatio={true}
+              resizeHandles={isSelected ? ['se', 'sw', 'ne', 'nw'] : []}
+              onResizeStop={handleResizeStop}
+            >
+              <ImageCard card={card} fillParent />
+            </ResizableBox>
+          ) : (
+            <ImageCard card={card} />
+          )
+        )}
       </div>
     </Draggable>
   )

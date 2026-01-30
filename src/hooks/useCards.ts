@@ -21,6 +21,8 @@ export interface UseCardsResult {
   createCard: (boardId: string, card: Omit<Card, 'id'>) => Promise<Card>
   updateCard: (id: string, updates: Partial<Pick<Card, 'content' | 'x_pos' | 'y_pos' | 'width' | 'height' | 'z_index'>>) => Promise<void>
   deleteCard: (id: string) => Promise<void>
+  /** Upload file to card-images bucket; returns storage path for use in image card content. */
+  uploadImage: (boardId: string, file: File) => Promise<string>
 }
 
 export function useCards(): UseCardsResult {
@@ -80,5 +82,17 @@ export function useCards(): UseCardsResult {
     if (error) throw error
   }, [])
 
-  return { fetchCards, createCard, updateCard, deleteCard }
+  const uploadImage = useCallback(async (boardId: string, file: File): Promise<string> => {
+    if (!supabase) throw new Error('Supabase not configured')
+    const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
+    const path = `${boardId}/${crypto.randomUUID()}.${ext}`
+    const { error } = await supabase.storage.from('card-images').upload(path, file, {
+      cacheControl: '3600',
+      upsert: false,
+    })
+    if (error) throw error
+    return path
+  }, [])
+
+  return { fetchCards, createCard, updateCard, deleteCard, uploadImage }
 }

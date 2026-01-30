@@ -4,22 +4,32 @@ import { Card as CardComponent } from './Card'
 
 interface CanvasProps {
   cards: Card[]
+  selectedCardId?: string | null
   onCardMove?: (id: string, x: number, y: number) => void
   onDragStart?: (id: string) => void
   onMoveEnd?: (id: string, x: number, y: number) => void
   onCardClick?: (id: string) => void
+  onCardDoubleClick?: (id: string) => void
+  onCanvasClick?: () => void
   onDoubleClickCanvas?: (x: number, y: number) => void
 }
 
 /** The draggable board area — one board = one canvas */
 export function Canvas({
   cards,
+  selectedCardId,
   onCardMove,
   onDragStart,
   onMoveEnd,
   onCardClick,
+  onCardDoubleClick,
+  onCanvasClick,
   onDoubleClickCanvas,
 }: CanvasProps) {
+  const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget) onCanvasClick?.()
+  }
+
   const handleCanvasDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) {
       const rect = e.currentTarget.getBoundingClientRect()
@@ -33,16 +43,19 @@ export function Canvas({
     <div
       className="relative bg-surface-mid rounded-lg overflow-hidden"
       style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}
+      onClick={handleCanvasClick}
       onDoubleClick={handleCanvasDoubleClick}
     >
       {cards.map((card) => (
         <CardComponent
           key={card.id}
           card={card}
+          isSelected={card.id === selectedCardId}
           onPositionChange={onCardMove}
           onDragStart={onDragStart}
           onMoveEnd={onMoveEnd}
           onCardClick={onCardClick}
+          onCardDoubleClick={onCardDoubleClick}
         />
       ))}
     </div>
