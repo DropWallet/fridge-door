@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Fridge Door",
+  "version": "1.0.0",
+  "description": "Shared digital corkboard — pin notes, links, and images with friends.",
+  "chrome_url_overrides": {
+    "newtab": "index.html"
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}

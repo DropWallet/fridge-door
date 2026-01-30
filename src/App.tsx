@@ -2,14 +2,13 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import { Canvas } from './components/Canvas'
 import { Toolbar } from './components/Toolbar'
 import { ThemeToggle } from './components/theme-toggle'
-import { CardEditor } from './components/CardEditor'
 import { AddLinkDialog } from './components/AddLinkDialog'
 import { BoardGate } from './components/BoardGate'
 import { BoardControls } from './components/BoardControls'
 import { supabase } from './lib/supabase'
 import { MOCK_CARDS } from './lib/mockData'
 import type { Card } from './lib/types'
-import type { TextCardContent, LinkCardContent } from './lib/types'
+import type { TextCardContent, LinkCardContent, PathCardContent } from './lib/types'
 import { fetchLinkMetadata } from './lib/fetchLinkMetadata'
 import {
   DEFAULT_CARD_WIDTH,
@@ -29,6 +28,7 @@ function App() {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
   const [showAddLinkDialog, setShowAddLinkDialog] = useState(false)
+  const [toolMode, setToolMode] = useState<'select' | 'pen'>('select')
   const draggingCardIdRef = useRef<string | null>(null)
 
   const auth = useAuth()
@@ -140,12 +140,71 @@ function App() {
     [currentBoardId, cardsApi]
   )
 
+  const handleStrokeComplete = useCallback(
+    (points: Array<{ x: number; y: number }>) => {
+      if (points.length < 2) return
+
+      const xs = points.map((p) => p.x)
+      const ys = points.map((p) => p.y)
+      const minX = Math.min(...xs)
+      const minY = Math.min(...ys)
+      const maxX = Math.max(...xs)
+      const maxY = Math.max(...ys)
+      const padding = 4
+      const x_pos = Math.round(minX - padding)
+      const y_pos = Math.round(minY - padding)
+      const width = Math.round(maxX - minX + padding * 2)
+      const height = Math.round(maxY - minY + padding * 2)
+      const relativePoints = points.map((p) => ({
+        x: p.x - x_pos,
+        y: p.y - y_pos,
+      }))
+      const content: PathCardContent = {
+        points: relativePoints,
+        originalWidth: width,
+        originalHeight: height,
+      }
+
+      if (supabase && currentBoardId) {
+        cardsApi
+          .createCard(currentBoardId, {
+            type: 'path',
+            content,
+            x_pos,
+            y_pos,
+            width,
+            height,
+            z_index: 0,
+          })
+          .then((newCard) => {
+            setCards((prev) => [...prev, newCard])
+            setSelectedCardId(newCard.id)
+          })
+          .catch((err) => console.error('[Fridge Door] createCard (path) failed:', err))
+      } else {
+        const newCard: Card = {
+          id: `new-${Date.now()}`,
+          type: 'path',
+          content,
+          x_pos,
+          y_pos,
+          width,
+          height,
+          z_index: 0,
+        }
+        setCards((prev) => [...prev, newCard])
+        setSelectedCardId(newCard.id)
+      }
+    },
+    [currentBoardId, cardsApi]
+  )
+
   const handleAddTextCard = useCallback(() => {
     if (supabase && currentBoardId) {
       cardsApi
         .createCard(currentBoardId, {
           type: 'text',
-          content: { text: 'New note' },
+          content: { text: '' },
           x_pos: 100,
           y_pos: 100,
           width: DEFAULT_CARD_WIDTH,
@@ -155,13 +214,14 @@ function App() {
         .then((newCard) => {
           setCards((prev) => [...prev, newCard])
           setSelectedCardId(newCard.id)
+          setEditingCardId(newCard.id)
         })
         .catch((err) => console.error('[Fridge Door] createCard (toolbar) failed:', err))
     } else {
       const newCard: Card = {
         id: `new-${Date.now()}`,
         type: 'text',
-        content: { text: 'New note' },
+        content: { text: '' },
         x_pos: 100,
         y_pos: 100,
         width: DEFAULT_CARD_WIDTH,
@@ -170,6 +230,7 @@ function App() {
       }
       setCards((prev) => [...prev, newCard])
       setSelectedCardId(newCard.id)
+      setEditingCardId(newCard.id)
     }
   }, [currentBoardId, cardsApi])
 
@@ -315,7 +376,7 @@ function App() {
         cardsApi
           .createCard(currentBoardId, {
             type: 'text',
-            content: { text: 'New note' },
+            content: { text: '' },
             x_pos: x,
             y_pos: y,
             width: DEFAULT_CARD_WIDTH,
@@ -325,13 +386,14 @@ function App() {
           .then((newCard) => {
             setCards((prev) => [...prev, newCard])
             setSelectedCardId(newCard.id)
+            setEditingCardId(newCard.id)
           })
           .catch((err) => console.error('[Fridge Door] createCard (double-click) failed:', err))
       } else {
         const newCard: Card = {
           id: `new-${Date.now()}`,
           type: 'text',
-          content: { text: 'New note' },
+          content: { text: '' },
           x_pos: x,
           y_pos: y,
           width: DEFAULT_CARD_WIDTH,
@@ -340,6 +402,7 @@ function App() {
         }
         setCards((prev) => [...prev, newCard])
         setSelectedCardId(newCard.id)
+        setEditingCardId(newCard.id)
       }
     },
     [currentBoardId, cardsApi]
@@ -353,6 +416,10 @@ function App() {
     const card = cards.find((c) => c.id === id)
     if (card?.type === 'text') setEditingCardId(id)
   }, [cards])
+
+  const handleCancelEdit = useCallback(() => {
+    setEditingCardId(null)
+  }, [])
 
   const handleDeleteSelected = useCallback(() => {
     if (!selectedCardId) return
@@ -427,9 +494,6 @@ function App() {
       ? auth.boards.find((b) => b.id === currentBoardId) ?? null
       : null
 
-  const editingCard =
-    editingCardId != null ? cards.find((c) => c.id === editingCardId) : null
-
   if (supabase) {
     if (auth.loading) {
       return (
@@ -457,17 +521,24 @@ function App() {
       <Canvas
         cards={cards}
         selectedCardId={selectedCardId}
+        editingCardId={editingCardId}
+        toolMode={toolMode}
         onCardMove={handleCardMove}
         onDragStart={supabase ? handleDragStart : undefined}
         onMoveEnd={supabase && currentBoardId ? handleMoveEnd : undefined}
         onCardClick={handleCardClick}
         onCardDoubleClick={handleCardDoubleClick}
         onCanvasClick={() => setSelectedCardId(null)}
-        onDoubleClickCanvas={handleAddTextCardAt}
+        onDoubleClickCanvas={toolMode === 'select' ? handleAddTextCardAt : undefined}
+        onStrokeComplete={handleStrokeComplete}
         onResize={supabase && currentBoardId ? handleResize : undefined}
+        onSaveTextCard={handleSaveCard}
+        onCancelEdit={handleCancelEdit}
       />
       <ThemeToggle />
       <Toolbar
+        toolMode={toolMode}
+        onToolModeChange={setToolMode}
         onAddTextCard={handleAddTextCard}
         onAddLinkCard={handleOpenAddLinkDialog}
         onAddImageCard={handleAddImageCard}
@@ -501,13 +572,6 @@ function App() {
           open={showAddLinkDialog}
           onClose={() => setShowAddLinkDialog(false)}
           onSubmit={handleAddLinkSubmit}
-        />
-      )}
-      {editingCard && editingCard.type === 'text' && (
-        <CardEditor
-          card={editingCard}
-          onSave={(content) => handleSaveCard(editingCard.id, content)}
-          onClose={() => setEditingCardId(null)}
         />
       )}
     </div>

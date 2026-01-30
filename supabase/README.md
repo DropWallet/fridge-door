@@ -31,7 +31,7 @@
 
 6. Restart the dev server (`npm run dev`) so it picks up `.env`.
 
-7. **Create the image bucket** (required for “+ Image” cards; otherwise you’ll get “bucket not found”):
+7. **Create the image bucket** (required for “+ Image” cards) (required for “+ Image” cards; otherwise you’ll get “bucket not found”):
    - In the sidebar click **Storage**.
    - Click **New bucket**.
    - **Name:** `card-images` (exactly).
@@ -41,6 +41,8 @@
      Allow **Authenticated** (and/or **anon**) to **INSERT** and **SELECT**, or use a template like “Allow all” for this bucket so the app can upload and read images.
 
 ---
+
+8. **(Drawing tool)** To allow path/drawing cards, run `supabase/add-path-card-type.sql` in the SQL Editor (adds `'path'` to the cards type check).
 
 If cards don’t persist or don’t sync across tabs, check the browser console for Supabase errors and confirm steps 2–4 are done.  
 If image upload fails with “bucket not found”, complete step 7 and ensure the bucket name is exactly `card-images`.
