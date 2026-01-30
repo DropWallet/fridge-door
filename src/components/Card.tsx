@@ -5,6 +5,7 @@ import type { Card as CardType } from '../lib/types'
 import { TextCard } from './cards/TextCard'
 import { LinkCard } from './cards/LinkCard'
 import { ImageCard } from './cards/ImageCard'
+import { PathCard } from './cards/PathCard'
 import 'react-resizable/css/styles.css'
 
 interface CardProps {
@@ -66,13 +67,30 @@ export function Card({ card, isSelected, onPositionChange, onDragStart, onMoveEn
       }}
     >
       <div
-        className={`absolute w-fit cursor-grab active:cursor-grabbing rounded-lg ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-mid' : ''}`}
+        className={`absolute w-fit cursor-grab active:cursor-grabbing ${card.type === 'path' ? '' : 'rounded-lg'} ${isSelected ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface-mid' : ''}`}
         style={{ zIndex: card.z_index }}
         onClick={handleClick}
         onDoubleClick={handleDoubleClick}
       >
         {card.type === 'text' && <TextCard card={card} />}
         {card.type === 'link' && <LinkCard card={card} />}
+        {card.type === 'path' && (
+          card.width != null && card.height != null ? (
+            <ResizableBox
+              key={`path-${card.id}-${card.width}-${card.height}`}
+              width={card.width}
+              height={card.height}
+              minConstraints={[20, 20]}
+              lockAspectRatio={true}
+              resizeHandles={isSelected ? ['se', 'sw', 'ne', 'nw'] : []}
+              onResizeStop={handleResizeStop}
+            >
+              <PathCard card={card} fillParent />
+            </ResizableBox>
+          ) : (
+            <PathCard card={card} />
+          )
+        )}
         {card.type === 'image' && (
           // Only use ResizableBox if user has set custom dimensions, otherwise show natural size
           card.width && card.height ? (

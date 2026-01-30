@@ -16,9 +16,17 @@ export type LinkCardContent = {
 }
 export type ImageCardContent = { storage_path: string; alt?: string }
 
-export type CardContent = TextCardContent | LinkCardContent | ImageCardContent
+export type PathCardContent = {
+  points: Array<{ x: number; y: number }>
+  strokeWidth?: number
+  /** Original drawing bounding-box size; used for SVG viewBox so the stroke scales with the card. */
+  originalWidth: number
+  originalHeight: number
+}
 
-export type CardType = 'text' | 'link' | 'image'
+export type CardContent = TextCardContent | LinkCardContent | ImageCardContent | PathCardContent
+
+export type CardType = 'text' | 'link' | 'image' | 'path'
 
 export interface Card {
   id: string

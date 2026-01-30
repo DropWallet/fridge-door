@@ -1,14 +1,18 @@
 import { useRef } from 'react'
 import { Button } from './ui/button'
 
+export type ToolMode = 'select' | 'pen'
+
 interface ToolbarProps {
+  toolMode: ToolMode
+  onToolModeChange: (mode: ToolMode) => void
   onAddTextCard: () => void
   onAddLinkCard: () => void
   onAddImageCard: (file: File) => void
 }
 
-/** Floating add controls for note, link, and image cards. */
-export function Toolbar({ onAddTextCard, onAddLinkCard, onAddImageCard }: ToolbarProps) {
+/** Floating add controls: tool mode (select/pen), note, link, image. */
+export function Toolbar({ toolMode, onToolModeChange, onAddTextCard, onAddLinkCard, onAddImageCard }: ToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const handleImageClick = () => {
@@ -33,6 +37,15 @@ export function Toolbar({ onAddTextCard, onAddLinkCard, onAddImageCard }: Toolba
 
   return (
     <div className="fixed bottom-6 right-6 z-10 flex items-center gap-2">
+      <Button
+        type="button"
+        variant={toolMode === 'pen' ? 'default' : 'outline'}
+        size="sm"
+        onClick={() => onToolModeChange(toolMode === 'pen' ? 'select' : 'pen')}
+        className="h-7 min-h-[28px] rounded-full shadow-lg"
+      >
+        {toolMode === 'pen' ? '✓ Pen' : 'Pen'}
+      </Button>
       <input
         ref={fileInputRef}
         type="file"
