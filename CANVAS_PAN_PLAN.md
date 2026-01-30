@@ -32,26 +32,26 @@ const panStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 })
 const viewportRef = useRef<HTMLDivElement>(null)
 ```
 
-**Viewport wrapper:** Wrap existing content in a viewport div:
+**Viewport wrapper:** Wrap existing content in a viewport div. Pan, click, and double-click handlers go on the **inner** div so `e.target === e.currentTarget` when clicking empty canvas (not on a card).
 ```tsx
-// Outer: viewport (visible area)
+// Outer: viewport (visible area, overflow hidden)
 <div
   ref={viewportRef}
   className="relative bg-surface-mid rounded-lg overflow-hidden"
   style={{ width: '100%', height: 'calc(100vh - 8rem)', maxWidth: CANVAS_WIDTH, maxHeight: CANVAS_HEIGHT }}
-  onMouseDown={handlePanStart}
-  onClick={handleCanvasClick}
-  onDoubleClick={handleCanvasDoubleClick}
 >
-  {/* Inner: board (full canvas size, transformed by pan) */}
+  {/* Inner: board (full canvas size, transformed by pan); handlers here */}
   <div
     ref={canvasRef}
-    className="absolute"
+    className="absolute top-0 left-0"
     style={{
       width: CANVAS_WIDTH,
       height: CANVAS_HEIGHT,
       transform: `translate(${panX}px, ${panY}px)`,
     }}
+    onMouseDown={handleCanvasMouseDown}
+    onClick={handleCanvasClick}
+    onDoubleClick={handleCanvasDoubleClick}
   >
     {/* cards and drawing SVG here */}
   </div>
@@ -60,21 +60,18 @@ const viewportRef = useRef<HTMLDivElement>(null)
 
 ### 3. Pan Handlers
 
+Single mousedown handler: start pan (when on background and not pen) or start pen drawing.
 ```tsx
-const handlePanStart = (e: React.MouseEvent) => {
-  // Only pan when clicking canvas background (not cards)
-  if (e.target !== e.currentTarget) return
-  // Don't pan in pen mode
-  if (toolMode === 'pen') return
-
-  setIsPanning(true)
-  panStartRef.current = {
-    x: e.clientX,
-    y: e.clientY,
-    panX,
-    panY,
+const handleCanvasMouseDown = (e: React.MouseEvent) => {
+  if (e.target !== e.currentTarget) return  // clicked a card
+  if (toolMode === 'pen') {
+    // pen: handled by existing handlePenMouseDown (or call it here)
+    return
   }
+  setIsPanning(true)
+  panStartRef.current = { x: e.clientX, y: e.clientY, panX, panY }
 }
+```
 
 useEffect(() => {
   if (!isPanning) return
@@ -157,9 +154,11 @@ const handleCanvasClick = (e: React.MouseEvent) => {
 
 ### 7. Cursor Styling
 
+Use `cursor-grab` when not panning (so users discover drag-to-pan); `cursor-grabbing` while panning. Apply to the inner div (canvas).
 ```tsx
-className={`... ${isPanning ? 'cursor-grabbing' : 'cursor-default'}`}
+className={`... ${isPanning ? 'cursor-grabbing' : 'cursor-grab'}`}
 ```
+(When toolMode === 'pen', pen cursor takes precedence on the inner div.)
 
 ---
 

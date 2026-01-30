@@ -4,7 +4,7 @@ import { Toolbar } from './components/Toolbar'
 import { ThemeToggle } from './components/theme-toggle'
 import { AddLinkDialog } from './components/AddLinkDialog'
 import { BoardGate } from './components/BoardGate'
-import { BoardControls } from './components/BoardControls'
+import { BoardMenu } from './components/BoardMenu'
 import { supabase } from './lib/supabase'
 import { MOCK_CARDS } from './lib/mockData'
 import type { Card } from './lib/types'
@@ -28,7 +28,7 @@ function App() {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
   const [showAddLinkDialog, setShowAddLinkDialog] = useState(false)
-  const [toolMode, setToolMode] = useState<'select' | 'pen'>('select')
+  const [toolMode, setToolMode] = useState<'select' | 'pen' | 'addNote'>('select')
   const draggingCardIdRef = useRef<string | null>(null)
 
   const auth = useAuth()
@@ -435,6 +435,13 @@ function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (toolMode === 'addNote') {
+          setToolMode('select')
+          e.preventDefault()
+        }
+        return
+      }
       if (e.key !== 'Delete' && e.key !== 'Backspace') return
       const el = document.activeElement
       if (el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA') return
@@ -443,7 +450,7 @@ function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [handleDeleteSelected])
+  }, [handleDeleteSelected, toolMode])
 
   const handleSaveCard = useCallback(
     (id: string, content: TextCardContent) => {
@@ -517,7 +524,7 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-background">
       <Canvas
         cards={cards}
         selectedCardId={selectedCardId}
@@ -530,6 +537,14 @@ function App() {
         onCardDoubleClick={handleCardDoubleClick}
         onCanvasClick={() => setSelectedCardId(null)}
         onDoubleClickCanvas={toolMode === 'select' ? handleAddTextCardAt : undefined}
+        onAddNoteAtPosition={
+          toolMode === 'addNote'
+            ? (x, y) => {
+                handleAddTextCardAt(x, y)
+                setToolMode('select')
+              }
+            : undefined
+        }
         onStrokeComplete={handleStrokeComplete}
         onResize={supabase && currentBoardId ? handleResize : undefined}
         onSaveTextCard={handleSaveCard}
@@ -539,7 +554,7 @@ function App() {
       <Toolbar
         toolMode={toolMode}
         onToolModeChange={setToolMode}
-        onAddTextCard={handleAddTextCard}
+        onAddTextCard={() => setToolMode('addNote')}
         onAddLinkCard={handleOpenAddLinkDialog}
         onAddImageCard={handleAddImageCard}
       />
@@ -560,7 +575,7 @@ function App() {
         </div>
       )}
       {supabase && currentBoard && (
-        <BoardControls
+        <BoardMenu
           currentBoard={currentBoard}
           onCopyInviteCode={() => {}}
           onLeaveBoard={handleLeaveBoard}
