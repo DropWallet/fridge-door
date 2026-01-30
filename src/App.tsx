@@ -517,7 +517,7 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-background">
       <Canvas
         cards={cards}
         selectedCardId={selectedCardId}

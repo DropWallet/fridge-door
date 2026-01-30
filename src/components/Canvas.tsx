@@ -49,17 +49,25 @@ export function Canvas({
 }: CanvasProps) {
   const [isDrawing, setIsDrawing] = useState(false)
   const [currentPoints, setCurrentPoints] = useState<Array<{ x: number; y: number }>>([])
+  const [panX, setPanX] = useState(0)
+  const [panY, setPanY] = useState(0)
+  const [isPanning, setIsPanning] = useState(false)
+  const viewportRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
+  const panStartRef = useRef({ x: 0, y: 0, panX: 0, panY: 0 })
+  const hasPannedRef = useRef(false)
   const strokeSubmittedRef = useRef(false)
   const onStrokeCompleteRef = useRef(onStrokeComplete)
   onStrokeCompleteRef.current = onStrokeComplete
 
   const getCanvasPoint = useCallback((clientX: number, clientY: number) => {
-    const el = canvasRef.current
+    const el = viewportRef.current
     if (!el) return null
     const rect = el.getBoundingClientRect()
-    return { x: clientX - rect.left, y: clientY - rect.top }
-  }, [])
+    const vx = clientX - rect.left
+    const vy = clientY - rect.top
+    return { x: vx - panX, y: vy - panY }
+  }, [panX, panY])
 
   const handlePenMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (toolMode !== 'pen' || e.target !== e.currentTarget) return
@@ -69,6 +77,53 @@ export function Canvas({
       setCurrentPoints([point])
       setIsDrawing(true)
     }
+  }
+
+  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return
+    if (toolMode === 'pen') {
+      handlePenMouseDown(e)
+      return
+    }
+    setIsPanning(true)
+    panStartRef.current = { x: e.clientX, y: e.clientY, panX, panY }
+  }
+
+  useEffect(() => {
+    if (!isPanning) return
+
+    const handlePanMove = (e: MouseEvent) => {
+      hasPannedRef.current = true
+      const dx = e.clientX - panStartRef.current.x
+      const dy = e.clientY - panStartRef.current.y
+      const viewport = viewportRef.current
+      const viewportWidth = viewport?.clientWidth ?? CANVAS_WIDTH
+      const viewportHeight = viewport?.clientHeight ?? CANVAS_HEIGHT
+      const maxPanX = Math.min(0, -(CANVAS_WIDTH - viewportWidth))
+      const maxPanY = Math.min(0, -(CANVAS_HEIGHT - viewportHeight))
+      const newPanX = Math.min(0, Math.max(maxPanX, panStartRef.current.panX + dx))
+      const newPanY = Math.min(0, Math.max(maxPanY, panStartRef.current.panY + dy))
+      setPanX(newPanX)
+      setPanY(newPanY)
+    }
+
+    const handlePanEnd = () => {
+      setIsPanning(false)
+      setTimeout(() => { hasPannedRef.current = false }, 0)
+    }
+
+    window.addEventListener('mousemove', handlePanMove)
+    window.addEventListener('mouseup', handlePanEnd)
+    return () => {
+      window.removeEventListener('mousemove', handlePanMove)
+      window.removeEventListener('mouseup', handlePanEnd)
+    }
+  }, [isPanning])
+
+  const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return
+    if (hasPannedRef.current) return
+    onCanvasClick?.()
   }
 
   useEffect(() => {
@@ -105,28 +160,46 @@ export function Canvas({
     }
   }, [isDrawing, getCanvasPoint])
 
-  const handleCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) onCanvasClick?.()
+  const handleCanvasDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return
+    const point = getCanvasPoint(e.clientX, e.clientY)
+    if (point) onDoubleClickCanvas?.(point.x, point.y)
   }
 
-  const handleCanvasDoubleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) {
-      const rect = e.currentTarget.getBoundingClientRect()
-      const x = e.clientX - rect.left
-      const y = e.clientY - rect.top
-      onDoubleClickCanvas?.(x, y)
-    }
-  }
+  const handleWheel = useCallback(
+    (e: React.WheelEvent<HTMLDivElement>) => {
+      const viewport = viewportRef.current
+      if (!viewport) return
+      const vw = viewport.clientWidth
+      const vh = viewport.clientHeight
+      const maxPanX = Math.min(0, -(CANVAS_WIDTH - vw))
+      const maxPanY = Math.min(0, -(CANVAS_HEIGHT - vh))
+      setPanX((p) => Math.min(0, Math.max(maxPanX, p + e.deltaX)))
+      setPanY((p) => Math.min(0, Math.max(maxPanY, p + e.deltaY)))
+      e.preventDefault()
+    },
+    []
+  )
 
   return (
     <div
-      ref={canvasRef}
-      className={`relative bg-surface-mid rounded-lg overflow-hidden ${toolMode === 'pen' ? 'cursor-crosshair' : ''}`}
-      style={{ width: CANVAS_WIDTH, height: CANVAS_HEIGHT }}
-      onClick={handleCanvasClick}
-      onDoubleClick={handleCanvasDoubleClick}
-      onMouseDown={handlePenMouseDown}
+      ref={viewportRef}
+      className="relative bg-surface-mid overflow-hidden w-full h-full"
+      onWheel={handleWheel}
+      style={{ touchAction: 'none' }}
     >
+      <div
+        ref={canvasRef}
+        className={`absolute top-0 left-0 ${isPanning ? 'cursor-grabbing' : toolMode === 'pen' ? 'cursor-crosshair' : 'cursor-grab'}`}
+        style={{
+          width: CANVAS_WIDTH,
+          height: CANVAS_HEIGHT,
+          transform: `translate(${panX}px, ${panY}px)`,
+        }}
+        onClick={handleCanvasClick}
+        onDoubleClick={handleCanvasDoubleClick}
+        onMouseDown={handleCanvasMouseDown}
+      >
       {cards.map((card) => (
         <CardComponent
           key={card.id}
@@ -160,6 +233,7 @@ export function Canvas({
           />
         </svg>
       )}
+      </div>
     </div>
   )
 }
