@@ -28,6 +28,8 @@ interface CanvasProps {
   onResize?: (id: string, width: number, height: number) => void
   onSaveTextCard?: (id: string, content: TextCardContent) => void
   onCancelEdit?: () => void
+  /** Optional ref updated with viewport center in canvas coords (for placing new cards). */
+  viewportCenterRef?: React.MutableRefObject<{ x: number; y: number } | null>
 }
 
 /** The draggable board area — one board = one canvas */
@@ -48,6 +50,7 @@ export function Canvas({
   onResize,
   onSaveTextCard,
   onCancelEdit,
+  viewportCenterRef,
 }: CanvasProps) {
   const [isDrawing, setIsDrawing] = useState(false)
   const [currentPoints, setCurrentPoints] = useState<Array<{ x: number; y: number }>>([])
@@ -196,6 +199,21 @@ export function Canvas({
     },
     []
   )
+
+  // Keep viewport center (in canvas coords) in ref for placing new cards
+  useEffect(() => {
+    if (!viewportCenterRef || !viewportRef.current) return
+    const update = () => {
+      const el = viewportRef.current
+      if (!el) return
+      const w = el.clientWidth
+      const h = el.clientHeight
+      viewportCenterRef.current = { x: w / 2 - panX, y: h / 2 - panY }
+    }
+    update()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [panX, panY, viewportCenterRef])
 
   return (
     <div
