@@ -30,6 +30,7 @@ function App() {
   const [showAddLinkDialog, setShowAddLinkDialog] = useState(false)
   const [toolMode, setToolMode] = useState<'select' | 'pen' | 'addNote'>('select')
   const draggingCardIdRef = useRef<string | null>(null)
+  const viewportCenterRef = useRef<{ x: number; y: number } | null>(null)
 
   const auth = useAuth()
   const cardsApi = useCards()
@@ -299,14 +300,19 @@ function App() {
           height = Math.round(height * scale)
         }
 
+        // Place at viewport center (card center = viewport center)
+        const center = viewportCenterRef.current
+        const x = center ? Math.round(center.x - width / 2) : 100
+        const y = center ? Math.round(center.y - height / 2) : 100
+
         cardsApi
           .uploadImage(currentBoardId, file)
           .then((storagePath) =>
             cardsApi.createCard(currentBoardId, {
               type: 'image',
               content: { storage_path: storagePath },
-              x_pos: 100,
-              y_pos: 100,
+              x_pos: x,
+              y_pos: y,
               width,
               height,
               z_index: 0,
@@ -334,6 +340,34 @@ function App() {
     },
     [currentBoardId, cardsApi]
   )
+
+  // Paste image from clipboard (Cmd/Ctrl+V)
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const el = document.activeElement
+      if (el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA' || (el as HTMLElement)?.isContentEditable) return
+      const dt = e.clipboardData
+      if (!dt) return
+      let file: File | null = null
+      for (let i = 0; i < dt.items.length; i++) {
+        const item = dt.items[i]
+        if (item.type.startsWith('image/')) {
+          file = item.getAsFile()
+          break
+        }
+      }
+      if (!file && dt.files.length > 0) {
+        const f = dt.files[0]
+        if (f.type.startsWith('image/')) file = f
+      }
+      if (file) {
+        e.preventDefault()
+        handleAddImageCard(file)
+      }
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [handleAddImageCard])
 
   const handleAddTextCardAt = useCallback(
     (x: number, y: number) => {
@@ -398,6 +432,46 @@ function App() {
     }
   }, [selectedCardId, editingCardId, cardsApi])
 
+  const handleBringForward = useCallback(() => {
+    if (!selectedCardId || cards.length === 0) return
+    const selected = cards.find((c) => c.id === selectedCardId)
+    if (!selected) return
+    const currentZ = selected.z_index ?? 0
+    const higher = cards
+      .filter((c) => (c.z_index ?? 0) > currentZ)
+      .map((c) => c.z_index ?? 0)
+    const newZ = higher.length > 0 ? Math.min(...higher) : currentZ + 1
+    if (newZ === currentZ) return
+    setCards((prev) =>
+      prev.map((c) => (c.id === selectedCardId ? { ...c, z_index: newZ } : c))
+    )
+    if (supabase) {
+      cardsApi.updateCard(selectedCardId, { z_index: newZ }).catch((err) => {
+        console.error('[Fridge Door] updateCard (z_index) failed:', err)
+      })
+    }
+  }, [selectedCardId, cards, cardsApi])
+
+  const handleSendBackward = useCallback(() => {
+    if (!selectedCardId || cards.length === 0) return
+    const selected = cards.find((c) => c.id === selectedCardId)
+    if (!selected) return
+    const currentZ = selected.z_index ?? 0
+    const lower = cards
+      .filter((c) => (c.z_index ?? 0) < currentZ)
+      .map((c) => c.z_index ?? 0)
+    const newZ = lower.length > 0 ? Math.max(...lower) : Math.max(0, currentZ - 1)
+    if (newZ === currentZ) return
+    setCards((prev) =>
+      prev.map((c) => (c.id === selectedCardId ? { ...c, z_index: newZ } : c))
+    )
+    if (supabase) {
+      cardsApi.updateCard(selectedCardId, { z_index: newZ }).catch((err) => {
+        console.error('[Fridge Door] updateCard (z_index) failed:', err)
+      })
+    }
+  }, [selectedCardId, cards, cardsApi])
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -407,15 +481,30 @@ function App() {
         }
         return
       }
-      if (e.key !== 'Delete' && e.key !== 'Backspace') return
       const el = document.activeElement
-      if (el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA') return
+      const inInput = el?.tagName === 'INPUT' || el?.tagName === 'TEXTAREA'
+      if (e.key === ']' && (e.metaKey || e.ctrlKey)) {
+        if (!inInput && selectedCardId) {
+          e.preventDefault()
+          handleBringForward()
+        }
+        return
+      }
+      if (e.key === '[' && (e.metaKey || e.ctrlKey)) {
+        if (!inInput && selectedCardId) {
+          e.preventDefault()
+          handleSendBackward()
+        }
+        return
+      }
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return
+      if (inInput) return
       e.preventDefault()
       handleDeleteSelected()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [handleDeleteSelected, toolMode])
+  }, [handleDeleteSelected, handleBringForward, handleSendBackward, toolMode, selectedCardId])
 
   const handleSaveCard = useCallback(
     (id: string, content: TextCardContent) => {
@@ -514,6 +603,7 @@ function App() {
         onResize={supabase && currentBoardId ? handleResize : undefined}
         onSaveTextCard={handleSaveCard}
         onCancelEdit={handleCancelEdit}
+        viewportCenterRef={viewportCenterRef}
       />
       <ThemeToggle />
       <Toolbar
